@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#11131a" />
+    <title>Minhbip's Spine Alternative Editor (Web)</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div class="brand">
+          <img src="icon.ico" alt="Logo" width="32">
+          <div>
+            <p class="eyebrow">SPINE ASSET WORKBENCH</p>
+            <h1>Spine Alternative Editor</h1>
+          </div>
+        </div>
+        <nav class="topbar-nav" aria-label="Toolbars & Windows">
+          <div class="nav-group">
+            <div class="file-menu-wrap">
+              <button id="fileMenuBtn" class="nav-toggle-btn" type="button" aria-expanded="false" aria-haspopup="menu" title="Mở menu File">
+                <span class="btn-icon">📄</span> File <span class="menu-caret">▾</span>
+              </button>
+              <div id="fileMenuPopover" class="file-menu-popover hidden" role="menu">
+                <button id="menuImportDataBtn" class="file-menu-item" type="button" role="menuitem">
+                  <span class="file-menu-ico">
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <path fill="#e3e7f1" d="M3 1.5h6.5L13 5v9.5H3V1.5z"/>
+                      <path fill="#5ee34e" d="M13.5 9.2H9V7.3L5.6 10.2 9 13.1v-1.9h4.5z"/>
+                    </svg>
+                  </span>
+                  <span class="file-menu-label">Import Data...</span>
+                  <span class="file-menu-shortcut">Ctrl+I</span>
+                </button>
+                <button id="menuExportBtn" class="file-menu-item" type="button" role="menuitem">
+                  <span class="file-menu-ico">
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <path fill="#e3e7f1" d="M3 1.5h6.5L13 5v9.5H3V1.5z"/>
+                      <path fill="#f56e36" d="M6.5 9.2H11V7.3l3.4 2.9L11 13.1v-1.9H6.5z"/>
+                    </svg>
+                  </span>
+                  <span class="file-menu-label">Export...</span>
+                  <span class="file-menu-shortcut">Ctrl+E</span>
+                </button>
+              </div>
+            </div>
+            <button id="toggleTreeBtn" class="nav-toggle-btn active" type="button" title="Thu gọn / Mở Skeleton Tree">
+              <span class="btn-icon">🌲</span> Tree
+            </button>
+            <button id="toggleSkinsBtn" class="nav-toggle-btn" type="button" title="Thu gọn / Mở Skins">
+              <span class="btn-icon">🎨</span> Skins <span id="topSkinsBadge" class="count-pill">0</span>
+            </button>
+            <button id="toggleTimelineBtn" class="nav-toggle-btn mode-hidden" type="button" title="Thu gọn / Mở Timeline & Keyframes">
+              <span class="btn-icon">⏱</span> Timeline
+            </button>
+          </div>
+          <div class="nav-separator"></div>
+          <div class="nav-group">
+            <button id="undoBtn" class="nav-action-btn" type="button" disabled title="Hoàn tác (Ctrl+Z)">
+              <span class="btn-icon">↶</span> Undo
+            </button>
+            <button id="redoBtn" class="nav-action-btn" type="button" disabled title="Làm lại (Ctrl+Y / Ctrl+Shift+Z)">
+              <span class="btn-icon">↷</span> Redo
+            </button>
+          </div>
+        </nav>
+        <div class="topbar-meta">
+          <div class="renderer-switcher" title="Chọn backend dựng hình Viewport (WebGPU / WebGL)">
+            <span id="rendererActiveBadge" class="renderer-badge">GPU</span>
+            <select id="rendererModeSelect" class="renderer-select" aria-label="Backend đồ họa">
+              <option value="auto">Auto</option>
+              <option value="webgpu">WebGPU</option>
+              <option value="webgl">WebGL</option>
+            </select>
+          </div>
+          <span id="envVersionTag" class="version-tag">WEB</span>
+        </div>
+      </header>
+
+      <section class="workspace">
+        <!-- Docked Main Area: Center Viewport + Docked Bottom Timeline -->
+        <section class="docked-main-area">
+          <div class="workspace-main">
+            <section class="panel viewport-panel">
+              <div class="viewport-toolbar">
+                <button id="poseModeToggle" class="button button-secondary pose-mode-btn" type="button" title="Chuyển chế độ Setup Pose / Animate Pose">Setup</button>
+                <div>
+                  <h3 id="workspaceTitle">Spine 2D Workspace</h3>
+                </div>
+              </div>
+              <div class="viewport-stage">
+                <canvas id="workspaceGpuCanvas" class="workspace-gpu-canvas hidden" aria-hidden="true"></canvas>
+                <canvas id="workspaceCanvas" width="960" height="540"></canvas>
+              </div>
+              <div class="viewport-bottom-left" aria-label="Transform, Options và Tools">
+                <section id="workspaceTransformPanel" class="panel transform-panel" aria-label="Transform">
+                  <div class="transform-spine-card">
+                    <div id="transformTitle" class="transform-vert-label" title="Transform">Transform</div>
+                    <div class="transform-rows">
+                      <div class="transform-row" data-tool-row="rotate">
+                        <button class="transform-mode" type="button" data-transform-tool="rotate" title="Rotate">↻ <span>Rotate</span></button>
+                        <input type="number" step="any" data-transform-field="rotation" aria-label="Rotation" disabled />
+                        <span class="transform-unit">°</span>
+                        <button class="key-save-btn unkeyed" type="button" data-key-prop="rotate" title="Lưu keyframe Rotate tại frame hiện tại" aria-label="Lưu keyframe Rotate" disabled>
+                          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.6 5.2a3.4 3.4 0 1 1 2.5 5.7l1.1 1.1h1.7v1.7h1.8V15h1.8v-2.1L8.9 7.3a3.4 3.4 0 0 1-3.3-2.1zm-.9-.9a1.4 1.4 0 1 0 2 2 1.4 1.4 0 0 0-2-2z"/></svg>
+                        </button>
+                      </div>
+                      <div class="transform-row" data-tool-row="move">
+                        <button class="transform-mode" type="button" data-transform-tool="move" title="Translate">✥ <span>Translate</span></button>
+                        <input type="number" step="any" data-transform-field="x" aria-label="Translate X" disabled />
+                        <input type="number" step="any" data-transform-field="y" aria-label="Translate Y" disabled />
+                        <button class="key-save-btn unkeyed" type="button" data-key-prop="translate" title="Lưu keyframe Translate tại frame hiện tại" aria-label="Lưu keyframe Translate" disabled>
+                          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.6 5.2a3.4 3.4 0 1 1 2.5 5.7l1.1 1.1h1.7v1.7h1.8V15h1.8v-2.1L8.9 7.3a3.4 3.4 0 0 1-3.3-2.1zm-.9-.9a1.4 1.4 0 1 0 2 2 1.4 1.4 0 0 0-2-2z"/></svg>
+                        </button>
+                      </div>
+                      <div class="transform-row" data-tool-row="scale">
+                        <button class="transform-mode" type="button" data-transform-tool="scale" title="Scale">▧ <span>Scale</span></button>
+                        <input type="number" step="any" data-transform-field="scale_x" aria-label="Scale X" disabled />
+                        <input type="number" step="any" data-transform-field="scale_y" aria-label="Scale Y" disabled />
+                        <button class="key-save-btn unkeyed" type="button" data-key-prop="scale" title="Lưu keyframe Scale tại frame hiện tại" aria-label="Lưu keyframe Scale" disabled>
+                          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.6 5.2a3.4 3.4 0 1 1 2.5 5.7l1.1 1.1h1.7v1.7h1.8V15h1.8v-2.1L8.9 7.3a3.4 3.4 0 0 1-3.3-2.1zm-.9-.9a1.4 1.4 0 1 0 2 2 1.4 1.4 0 0 0-2-2z"/></svg>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+                <section id="workspaceOptionsPanel" class="panel options-panel" aria-label="Options">
+                  <div class="options-spine-card">
+                    <div class="options-vert-label" aria-hidden="true">Options</div>
+                    <div class="options-grid">
+                      <div class="options-col-icons">
+                        <span class="opt-hdr-icon" title="Select-able">
+                          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2v10.5l2.7-2.6 1.9 4.1 1.6-.8-1.9-4h3.9z"/></svg>
+                        </span>
+                        <span class="opt-hdr-icon" title="Visible">
+                          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.2C4.3 3.2 1.5 6 1 8c.5 2 3.3 4.8 7 4.8s6.5-2.8 7-4.8c-.5-2-3.3-4.8-7-4.8zm0 7.6A2.8 2.8 0 1 1 8 5.2a2.8 2.8 0 0 1 0 5.6zm0-4.2a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8z"/></svg>
+                        </span>
+                        <span class="opt-hdr-icon" title="Show Name">
+                          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 7.6 7.6 2H14v6.4L8.4 14 2 7.6zm9-2.6a1 1 0 1 0 2 0 1 1 0 0 0-2 0z"/></svg>
+                        </span>
+                      </div>
+                      <div class="options-row" data-option-target="bones">
+                        <span class="options-row-label">Bones</span>
+                        <button type="button" class="opt-dot active" data-opt-group="bones" data-opt-key="selectable" aria-pressed="true" title="Cho phép chọn Bone trong workspace"></button>
+                        <button type="button" class="opt-dot active" data-opt-group="bones" data-opt-key="visible" aria-pressed="true" title="Hiển thị Bone (kể cả khi Play animation)"></button>
+                        <button type="button" class="opt-dot" data-opt-group="bones" data-opt-key="showName" aria-pressed="false" title="Hiển thị tên tất cả Bone"></button>
+                      </div>
+                      <div class="options-row" data-option-target="images">
+                        <span class="options-row-label">Images</span>
+                        <button type="button" class="opt-dot" data-opt-group="images" data-opt-key="selectable" aria-pressed="false" title="Cho phép chọn Attachment trong workspace"></button>
+                        <button type="button" class="opt-dot active" data-opt-group="images" data-opt-key="visible" aria-pressed="true" title="Hiển thị Attachment / Images"></button>
+                        <button type="button" class="opt-dot" data-opt-group="images" data-opt-key="showName" aria-pressed="false" title="Hiển thị tên Attachment"></button>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+                <section id="workspaceToolsPanel" class="panel tools-panel" aria-label="Tools">
+                  <div class="tools-spine-card">
+                    <div class="tools-vert-label" aria-hidden="true">Tools</div>
+                    <div class="tools-rows">
+                      <button class="tool-button tools-mode-btn active" type="button" data-tool="select" aria-pressed="true" title="Chọn / Thoát công cụ (Esc)">
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2v10.5l2.7-2.6 1.9 4.1 1.6-.8-1.9-4h3.9z"/></svg>
+                        <span>Chọn</span>
+                      </button>
+                      <button class="tool-button tools-mode-btn" type="button" data-tool="create-bone" aria-pressed="false" title="Kéo trên workspace để tạo bone (nhấn lại hoặc Esc để thoát)">
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.2 10.6a1.8 1.8 0 1 0 1.2 1.2l5.2-5.2a1.8 1.8 0 1 0-1.2-1.2l-5.2 5.2z"/></svg>
+                        <span>Tạo bone</span>
+                      </button>
+                    </div>
+                  </div>
+                </section>
+              </div>
+              <div id="workspaceStatus" class="viewport-status">Vào File &gt; Import Data (Ctrl+I) và chọn thư mục Spine để mở workspace.</div>
+              <div id="boneCreateModal" class="spine-modal hidden" role="dialog" aria-modal="true" aria-labelledby="boneCreateLabel">
+                <div class="spine-modal-card">
+                  <label id="boneCreateLabel" for="boneCreateNameInput" class="spine-modal-prompt">Enter a new name for the bone:</label>
+                  <input id="boneCreateNameInput" class="spine-modal-input" type="text" autocomplete="off" />
+                  <div class="spine-modal-actions">
+                    <button id="boneCreateOkBtn" class="spine-modal-btn" type="button"><span class="ico-ok">✓</span> OK</button>
+                    <button id="boneCreateCancelBtn" class="spine-modal-btn" type="button"><span class="ico-cancel">⊘</span> Cancel</button>
+                  </div>
+                </div>
+              </div>
+              <div id="inspectorActionModal" class="spine-modal hidden" role="dialog" aria-modal="true" aria-labelledby="inspectorModalLabel">
+                <div class="spine-modal-card">
+                  <div id="inspectorModalLabel" class="spine-modal-prompt">Action</div>
+                  <div id="inspectorModalFields" class="spine-modal-fields"></div>
+                  <div class="spine-modal-actions">
+                    <button id="inspectorModalOkBtn" class="spine-modal-btn" type="button"><span class="ico-ok">✓</span> OK</button>
+                    <button id="inspectorModalCancelBtn" class="spine-modal-btn" type="button"><span class="ico-cancel">⊘</span> Cancel</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- Horizontal resizer handle -->
+          <div id="bottomResizer" class="resizer-h mode-hidden" title="Kéo để thay đổi độ cao Timeline"></div>
+
+          <!-- Docked Bottom Panel: Timeline & Keyframes -->
+          <section id="dockedTimelinePanel" class="docked-panel docked-bottom mode-hidden">
+            <div class="timeline-header-bar">
+              <div class="timeline-controls-group">
+                <div class="timeline-title-badge" title="Timeline &amp; Keyframes">
+                  <span class="dock-tab-icon">⏱</span>
+                  <span class="timeline-title-text">Timeline</span>
+                </div>
+                <div id="workspaceAnimationPicker" class="anim-picker-wrap">
+                  <select id="workspaceAnimation" class="sr-only-select" aria-hidden="true" tabindex="-1" disabled></select>
+                  <button id="workspaceAnimationTrigger" class="spine-btn spine-new-btn anim-picker-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" disabled title="Chọn animation (Recycled List)">
+                    <span class="ico-cyan anim-picker-ico" aria-hidden="true">▶</span>
+                    <span id="workspaceAnimationLabel" class="anim-picker-label">(Chưa có animation)</span>
+                  </button>
+                  <div id="workspaceAnimationMenu" class="anim-recycled-popover hidden" role="dialog" aria-label="Danh sách animation">
+                    <div class="anim-recycled-hdr">
+                      <input id="workspaceAnimationFilter" class="anim-recycled-filter" type="text" placeholder="Tìm animation..." autocomplete="off" />
+                      <span id="workspaceAnimationCount" class="count-pill">0</span>
+                    </div>
+                    <div id="workspaceAnimViewport" class="recycled-list-viewport" role="listbox" tabindex="0">
+                      <div id="workspaceAnimSpacer" class="recycled-list-spacer">
+                        <div id="workspaceAnimPool" class="recycled-list-pool"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <button id="workspacePlay" class="button button-primary" type="button" disabled>Phát</button>
+                <label class="inline-control"><input id="workspaceLoop" type="checkbox" checked /> Loop</label>
+                <label class="inline-control" for="previewFps">FPS</label>
+                <input id="previewFps" type="number" min="1" max="60" value="30" />
+                <button id="workspaceAutoKey" class="button button-secondary autokey-btn" type="button" aria-pressed="false" title="Bật/tắt Auto Key: tự động lưu keyframe khi chỉnh sửa bone">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.6 5.2a3.4 3.4 0 1 1 2.5 5.7l1.1 1.1h1.7v1.7h1.8V15h1.8v-2.1L8.9 7.3a3.4 3.4 0 0 1-3.3-2.1zm-.9-.9a1.4 1.4 0 1 0 2 2 1.4 1.4 0 0 0-2-2z"/></svg>
+                  <span>Auto Key</span>
+                </button>
+                <button id="deleteKeyframeBtn" class="button button-secondary danger-outline delete-key-compact" type="button" title="Xóa keyframe đang chọn (Delete)" disabled>
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 2.5h5l.6 1H13v1.2H3V3.5h1.9l.6-1zM4.2 5.6h7.6l-.6 8H4.8l-.6-8z"/></svg>
+                  <span>Xóa key</span>
+                </button>
+              </div>
+              <div class="timeline-readout-group">
+                <span id="workspaceSelection" class="muted">Chưa chọn đối tượng</span>
+                <span id="timelineTime" class="timeline-time">Frame 0 / 0</span>
+                <button id="collapseTimelineBtn" class="dock-collapse-btn" type="button" title="Thu gọn Timeline">▼</button>
+              </div>
+            </div>
+            <div class="timeline-dock-body">
+              <div class="layer-timeline">
+                <div class="layer-header">
+                  <span class="layer-name-heading">Layers</span>
+                  <div id="timelineRuler" class="timeline-ruler" aria-label="Timeline ruler"></div>
+                </div>
+                <div id="workspaceTimeline" class="workspace-timeline empty-state">Chọn animation để xem keyframe.</div>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <!-- Vertical resizer handle -->
+        <div id="leftResizer" class="resizer-v" title="Kéo để thay đổi độ rộng tab"></div>
+
+        <!-- Docked Right Panel: Skeleton Tree (+ Inspector) and Skins -->
+        <aside id="dockedLeftPanel" class="docked-panel docked-left docked-right">
+          <nav class="docked-tabs-header">
+            <button id="dockTabTree" class="dock-tab active" type="button" title="Mở Skeleton Tree &amp; Inspector">
+              <span class="dock-tab-icon">🌲</span> Tree
+            </button>
+            <button id="dockTabSkins" class="dock-tab" type="button" title="Mở Skins">
+              <span class="dock-tab-icon">🎨</span> Skins <span id="dockSkinsBadge" class="count-pill">0</span>
+            </button>
+            <button id="collapseLeftBtn" class="dock-collapse-btn" type="button" title="Thu gọn panel">▶</button>
+          </nav>
+
+          <div id="dockTreeContent" class="dock-tab-content active">
+            <div class="dock-tree-layout">
+              <section class="panel hierarchy-panel">
+                <div class="detail-heading">
+                  <div>
+                    <p class="eyebrow">TREE</p>
+                    <h3>Hierarchy</h3>
+                  </div>
+                </div>
+                <div id="workspaceTree" class="workspace-tree empty-state">Import thư mục Spine từ File &gt; Import Data (Ctrl+I).</div>
+              </section>
+              <details id="inspectorDrawer" class="panel inspector-drawer hidden" open>
+                <summary><span><span class="eyebrow">INSPECTOR</span><strong id="inspectorSummaryTitle">Properties</strong></span></summary>
+                <div id="inspectorHost">
+                  <div id="inspectorEmptyState" class="inspector-empty">Chọn Attachment hoặc Bone để xem và chỉnh sửa.</div>
+
+                  <!-- Attachment Inspector -->
+                  <div id="inspectorAttachmentView" class="spine-insp-view hidden">
+                    <div class="spine-insp-header">
+                      <span id="inspAttHeaderTitle" class="spine-insp-title">Attachment</span>
+                      <div class="spine-insp-header-actions">
+                        <button id="inspAttDupBtn" class="spine-ico-btn" type="button" title="Duplicate attachment">
+                          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2h8v9H5V2zm-2 3h1v8h7v1H3V5z"/></svg>
+                        </button>
+                        <button id="inspAttRenameBtn" class="spine-ico-btn" type="button" title="Rename attachment">R|</button>
+                        <button id="inspAttDeleteBtn" class="spine-ico-btn danger" type="button" title="Delete attachment">✕</button>
+                      </div>
+                    </div>
+                    <div class="spine-insp-table">
+                      <div class="spine-insp-row">
+                        <div class="spine-insp-key"><span class="insp-ico">🖼</span> Image path</div>
+                        <div class="spine-insp-val">
+                          <input id="inspAttPath" class="spine-insp-input" type="text" placeholder="<attachment>" />
+                        </div>
+                      </div>
+                      <div class="spine-insp-row">
+                        <div class="spine-insp-key"><span class="insp-ico">▤</span> Options</div>
+                        <div class="spine-insp-val spine-insp-checks">
+                          <label class="spine-check"><input id="inspAttOptSelect" type="checkbox" /> <span>Select</span></label>
+                          <label class="spine-check"><input id="inspAttOptExport" type="checkbox" checked /> <span>Export</span></label>
+                          <label class="spine-check"><input id="inspAttOptName" type="checkbox" /> <span>Name</span></label>
+                          <label class="spine-check"><input id="inspAttOptMesh" type="checkbox" /> <span>Mesh</span></label>
+                        </div>
+                      </div>
+                      <div class="spine-insp-row">
+                        <div class="spine-insp-key"><span class="insp-ico">◐</span> Color</div>
+                        <div class="spine-insp-val spine-color-val">
+                          <input id="inspAttColor" class="spine-color-swatch" type="color" value="#ffffff" title="Attachment RGB Color" />
+                          <input id="inspAttAlpha" class="spine-alpha-input" type="number" min="0" max="1" step="0.05" value="1" title="Alpha (0..1)" />
+                        </div>
+                      </div>
+                    </div>
+                    <div class="spine-insp-btnbar">
+                      <button id="inspAttEditMeshBtn" class="spine-btn" type="button"><span class="ico-cyan">◰</span> Edit Mesh</button>
+                      <button id="inspAttResetBtn" class="spine-btn" type="button"><span class="ico-orange">↩</span> Reset</button>
+                      <button id="inspAttSetParentBtn" class="spine-btn" type="button"><span class="ico-cyan">↖</span> Set Parent</button>
+                    </div>
+                    <div id="inspAttEditMeshSection" class="insp-subpanel hidden">
+                      <div class="insp-subpanel-hdr">
+                        <span>Edit Mesh &amp; Auto Mesh</span>
+                        <button id="inspMeshVertToolBtn" class="spine-btn mini" type="button" title="Bật/tắt kéo đỉnh trên Workspace">Kéo đỉnh</button>
+                      </div>
+                      <div class="insp-automesh-grid">
+                        <label for="meshParamDetail">Detail</label>
+                        <input id="meshParamDetail" type="number" min="1" max="100" value="100" />
+                        <label for="meshParamConcavity">Concavity</label>
+                        <input id="meshParamConcavity" type="number" min="0" max="100" value="20" />
+                        <label for="meshParamRefinement">Refinement</label>
+                        <input id="meshParamRefinement" type="number" min="0" max="100" value="50" />
+                        <label for="meshParamAlpha">Alpha</label>
+                        <input id="meshParamAlpha" type="number" min="0" max="255" value="8" />
+                        <label for="meshParamPadding">Padding</label>
+                        <input id="meshParamPadding" type="number" min="0" max="16" value="1" />
+                      </div>
+                      <label class="spine-check insp-opt-check"><input id="meshParamOptional" type="checkbox" /> <span>Ghi edges, width, height</span></label>
+                      <div class="insp-subpanel-actions">
+                        <button id="autoMeshBtn" class="spine-btn primary" type="button">Auto Mesh</button>
+                        <button id="deleteMeshBtn" class="spine-btn danger" type="button">Xóa Mesh</button>
+                      </div>
+                      <div class="insp-vertex-row">
+                        <input id="meshComponent" type="number" min="0" step="1" placeholder="Comp" title="Vertex component index" />
+                        <input id="meshValue" type="number" step="any" placeholder="Val" title="Giá trị X/Y" />
+                        <button id="applyMeshEdit" class="spine-btn mini" type="button">Set</button>
+                      </div>
+                      <p id="meshHint" class="insp-mini-hint">Chọn vertex hoặc chạy Auto Mesh.</p>
+                    </div>
+                  </div>
+
+                  <!-- Bone Inspector -->
+                  <div id="inspectorBoneView" class="spine-insp-view hidden">
+                    <div class="spine-insp-header">
+                      <span id="inspBoneHeaderTitle" class="spine-insp-title">Bone</span>
+                      <div class="spine-insp-header-actions">
+                        <button id="inspBoneSetParentBtn" class="spine-ico-btn" type="button" title="Set parent bone">↖</button>
+                        <button id="inspBoneRenameBtn" class="spine-ico-btn" type="button" title="Rename bone">R|</button>
+                        <button id="inspBoneDeleteBtn" class="spine-ico-btn danger" type="button" title="Delete bone">✕</button>
+                      </div>
+                    </div>
+                    <div class="spine-insp-table">
+                      <div class="spine-insp-row">
+                        <div class="spine-insp-key"><span class="insp-ico">⇅</span> Inherit</div>
+                        <div class="spine-insp-val spine-insp-checks cols-3">
+                          <label class="spine-check"><input id="inspBoneInhRot" type="checkbox" checked /> <span>Rotation</span></label>
+                          <label class="spine-check"><input id="inspBoneInhScale" type="checkbox" checked /> <span>Scale</span></label>
+                          <label class="spine-check"><input id="inspBoneInhReflect" type="checkbox" checked /> <span>Reflection</span></label>
+                        </div>
+                      </div>
+                      <div class="spine-insp-row">
+                        <div class="spine-insp-key"><span class="insp-ico">↔</span> Length</div>
+                        <div class="spine-insp-val">
+                          <input id="inspBoneLength" class="spine-insp-input" type="number" step="any" min="0" />
+                        </div>
+                      </div>
+                      <div class="spine-insp-row">
+                        <div class="spine-insp-key"><span class="insp-ico">ⓘ</span> Icon</div>
+                        <div class="spine-insp-val spine-insp-checks cols-3">
+                          <span id="inspBoneShapeIco" class="insp-bone-glyph">⌖</span>
+                          <label class="spine-check"><input id="inspBoneOptName" type="checkbox" /> <span>Name</span></label>
+                          <label class="spine-check"><input id="inspBoneOptSelect" type="checkbox" checked /> <span>Select</span></label>
+                        </div>
+                      </div>
+                      <div class="spine-insp-row">
+                        <div class="spine-insp-key"><span class="insp-ico">◐</span> Color</div>
+                        <div class="spine-insp-val spine-color-val">
+                          <input id="inspBoneColor" class="spine-color-swatch" type="color" value="#9b9b9b" title="Bone RGB Color" />
+                          <input id="inspBoneAlpha" class="spine-alpha-input" type="number" min="0" max="1" step="0.05" value="1" title="Alpha (0..1)" />
+                        </div>
+                      </div>
+                    </div>
+                    <div class="spine-insp-btnbar center">
+                      <div class="spine-new-dropdown-wrap">
+                        <button id="inspBoneNewBtn" class="spine-btn spine-new-btn" type="button" aria-expanded="false">
+                          <span class="ico-plus">+</span> New...
+                        </button>
+                        <div id="inspBoneNewMenu" class="spine-new-menu hidden" role="menu">
+                          <button class="spine-new-item" type="button" data-new-constraint="ik"><span class="ico-ik">⋀</span> IK Constraint</button>
+                          <button class="spine-new-item" type="button" data-new-constraint="path"><span class="ico-path">⤨</span> Path Constraint</button>
+                          <button class="spine-new-item" type="button" data-new-constraint="transform"><span class="ico-tf">⤢</span> Transform Constraint</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Slot Inspector (kept hidden unless explicitly referenced; Inspector shows only Bone/Attachment) -->
+                  <div id="inspectorSlotView" class="spine-insp-view hidden">
+                    <div class="spine-insp-header">
+                      <span id="inspSlotHeaderTitle" class="spine-insp-title">Slot</span>
+                    </div>
+                    <div class="spine-insp-table">
+                      <div class="spine-insp-row">
+                        <div class="spine-insp-key">Bone</div>
+                        <div class="spine-insp-val"><select id="inspSlotBone" class="spine-insp-input"></select></div>
+                      </div>
+                      <div class="spine-insp-row">
+                        <div class="spine-insp-key">Color</div>
+                        <div class="spine-insp-val spine-color-val">
+                          <input id="slotColor" class="spine-color-swatch" type="color" value="#ffffff" />
+                          <input id="slotAlpha" class="spine-alpha-input" type="number" min="0" max="1" step="0.01" value="1" />
+                        </div>
+                      </div>
+                      <div class="spine-insp-row">
+                        <div class="spine-insp-key">Attachment</div>
+                        <div class="spine-insp-val"><input id="slotAttachment" class="spine-insp-input" type="text" placeholder="Để trống để xóa" /></div>
+                      </div>
+                    </div>
+                    <div class="spine-insp-btnbar">
+                      <button id="applySlotEdit" class="spine-btn primary" type="button">Áp dụng slot</button>
+                    </div>
+                  </div>
+
+                  <!-- Constraint Inspector -->
+                  <div id="inspectorConstraintView" class="spine-insp-view hidden">
+                    <div class="spine-insp-header">
+                      <span id="inspConstraintHeaderTitle" class="spine-insp-title">Constraint</span>
+                      <div class="spine-insp-header-actions">
+                        <button id="inspConstraintDeleteBtn" class="spine-ico-btn danger" type="button" title="Delete constraint">✕</button>
+                      </div>
+                    </div>
+                    <div class="spine-insp-table">
+                      <div class="spine-insp-row">
+                        <div class="spine-insp-key">Property</div>
+                        <div class="spine-insp-val"><select id="constraintProperty" class="spine-insp-input" disabled></select></div>
+                      </div>
+                      <div class="spine-insp-row">
+                        <div class="spine-insp-key">Value</div>
+                        <div class="spine-insp-val"><input id="constraintValue" class="spine-insp-input" type="text" disabled /></div>
+                      </div>
+                    </div>
+                    <div class="spine-insp-btnbar">
+                      <button id="applyConstraintEdit" class="spine-btn primary" type="button" disabled>Áp dụng constraint</button>
+                    </div>
+                  </div>
+
+                  <!-- Timeline Keyframe Quick Section -->
+                  <div id="inspectorKeyframeView" class="spine-insp-view hidden">
+                    <div class="spine-insp-header">
+                      <span class="spine-insp-title">Keyframe / Curve</span>
+                    </div>
+                    <div class="spine-insp-table">
+                      <div class="spine-insp-row">
+                        <div class="spine-insp-key">Timeline</div>
+                        <div class="spine-insp-val"><select id="timelineSelect" class="spine-insp-input" disabled></select></div>
+                      </div>
+                      <div class="spine-insp-row">
+                        <div class="spine-insp-key">Frame / Field</div>
+                        <div class="spine-insp-val spine-color-val">
+                          <input id="keyframeIndex" class="spine-alpha-input" type="number" min="0" step="1" disabled />
+                          <select id="keyframeProperty" class="spine-insp-input" disabled></select>
+                        </div>
+                      </div>
+                      <div class="spine-insp-row">
+                        <div class="spine-insp-key">Value</div>
+                        <div class="spine-insp-val"><input id="keyframeValue" class="spine-insp-input" type="text" disabled /></div>
+                      </div>
+                    </div>
+                    <div class="spine-insp-btnbar">
+                      <button id="applyKeyframeEdit" class="spine-btn primary" type="button" disabled>Áp dụng keyframe</button>
+                    </div>
+                  </div>
+                </div>
+              </details>
+            </div>
+          </div>
+
+          <div id="dockSkinsContent" class="dock-tab-content">
+            <div class="dock-skins-layout">
+              <aside class="panel skin-browser-list">
+                <div class="detail-heading">
+                  <div>
+                    <p class="eyebrow">SKIN LIBRARY</p>
+                    <h3>Danh sách skins</h3>
+                  </div>
+                  <span id="skinTabCount" class="count-pill">0</span>
+                </div>
+                <div class="skin-actions-bar">
+                  <button id="applyAllSkinsBtn" class="button-action" type="button" title="Chọn tất cả skins">Chọn tất cả</button>
+                  <button id="clearAllSkinsBtn" class="button-action" type="button" title="Bỏ chọn tất cả skins">Bỏ chọn</button>
+                </div>
+                <div id="skinTabList" class="skin-tab-list empty-state">Chọn skeleton để xem skins.</div>
+              </aside>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- Import Data Modal (matches Hình 2: bỏ New project và Scale) -->
+      <div id="importDataModal" class="spine-modal hidden" role="dialog" aria-modal="true" aria-labelledby="importDataModalTitle">
+        <div class="spine-modal-card spine-dialog-card import-dialog-card">
+          <div class="spine-dialog-hdr">
+            <span id="importDataModalTitle">Import Data</span>
+            <button id="importModalCloseBtn" class="spine-dialog-close" type="button" title="Đóng">✕</button>
+          </div>
+          <div class="spine-dialog-body">
+            <div class="spine-dialog-row">
+              <label class="spine-dialog-lbl" for="importFolderInput">Folder:</label>
+              <div class="spine-path-group">
+                <input id="importFolderInput" class="spine-dialog-input" type="text" placeholder="D:/SpineProject/output/" autocomplete="off" />
+                <button id="importRecentBtn" class="spine-tool-ico star" type="button" title="Thư mục gần đây">★</button>
+                <button id="importBrowseBtn" class="spine-tool-ico folder" type="button" title="Chọn thư mục">📁</button>
+              </div>
+            </div>
+            <div id="importRecentMenu" class="spine-recent-menu hidden"></div>
+            <p class="spine-dialog-hint">Thư mục phải có đầy đủ cả .skel/.json, .atlas và ảnh .png.</p>
+          </div>
+          <div class="spine-modal-actions">
+            <button id="importConfirmBtn" class="spine-modal-btn" type="button">
+              <span class="dlg-btn-ico">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="#e3e7f1" d="M3 1.5h6.5L13 5v9.5H3V1.5z"/><path fill="#5ee34e" d="M13.5 9.2H9V7.3L5.6 10.2 9 13.1v-1.9h4.5z"/></svg>
+              </span>
+              Import
+            </button>
+            <button id="importCancelBtn" class="spine-modal-btn" type="button"><span class="ico-cancel">⊘</span> Cancel</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Export Modal (matches Hình 3 Binary, Hình 4 JSON, Hình 5 Format) -->
+      <div id="exportModal" class="spine-modal hidden" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
+        <div class="spine-modal-card spine-dialog-card export-dialog-card">
+          <div class="spine-dialog-hdr">
+            <span id="exportModalTitle">Export</span>
+            <button id="exportModalCloseBtn" class="spine-dialog-close" type="button" title="Đóng">✕</button>
+          </div>
+          <div class="export-dialog-grid">
+            <aside class="export-type-sidebar" aria-label="Export output type">
+              <div class="export-cat-title">Data</div>
+              <label class="export-radio-item"><input type="radio" name="exportDataType" value="json" /> <span>JSON</span></label>
+              <label class="export-radio-item"><input type="radio" name="exportDataType" value="binary" checked /> <span>Binary</span></label>
+              <div class="export-cat-title">Image</div>
+              <label class="export-radio-item disabled" title="Tạm thời chưa hỗ trợ"><input type="radio" name="exportDataType" value="gif" disabled /> <span>GIF</span></label>
+              <label class="export-radio-item disabled" title="Tạm thời chưa hỗ trợ"><input type="radio" name="exportDataType" value="png" disabled /> <span>PNG</span></label>
+              <label class="export-radio-item disabled" title="Tạm thời chưa hỗ trợ"><input type="radio" name="exportDataType" value="apng" disabled /> <span>APNG</span></label>
+              <label class="export-radio-item disabled" title="Tạm thời chưa hỗ trợ"><input type="radio" name="exportDataType" value="psd" disabled /> <span>PSD</span></label>
+              <label class="export-radio-item disabled" title="Tạm thời chưa hỗ trợ"><input type="radio" name="exportDataType" value="jpeg" disabled /> <span>JPEG</span></label>
+              <div class="export-cat-title">Video</div>
+              <label class="export-radio-item disabled" title="Tạm thời chưa hỗ trợ"><input type="radio" name="exportDataType" value="avi" disabled /> <span>AVI</span></label>
+              <label class="export-radio-item disabled" title="Tạm thời chưa hỗ trợ"><input type="radio" name="exportDataType" value="mov" disabled /> <span>MOV</span></label>
+            </aside>
+            <div class="export-options-pane">
+              <div id="exportPaneTitle" class="export-pane-title">Export Binary</div>
+              <div class="export-form-grid">
+                <label class="spine-dialog-lbl" for="exportOutputFolder">Output folder:</label>
+                <div class="spine-path-group">
+                  <input id="exportOutputFolder" class="spine-dialog-input" type="text" autocomplete="off" />
+                  <button id="exportRecentBtn" class="spine-tool-ico star" type="button" title="Thư mục output gần đây">★</button>
+                  <button id="exportBrowseBtn" class="spine-tool-ico folder" type="button" title="Chọn thư mục output">📁</button>
+                </div>
+                <div id="exportRecentMenu" class="spine-recent-menu export-recent hidden"></div>
+
+                <label class="spine-dialog-lbl" for="exportExtensionInput">Extension:</label>
+                <div class="export-inline-val">
+                  <input id="exportExtensionInput" class="spine-dialog-input short" type="text" value=".skel" autocomplete="off" />
+                </div>
+
+                <label id="exportFormatLabel" class="spine-dialog-lbl hidden" for="exportJsonFormatBtn">Format:</label>
+                <div id="exportFormatRow" class="export-inline-val hidden">
+                  <div class="spine-select-wrap">
+                    <button id="exportJsonFormatBtn" class="spine-select-btn" type="button" aria-expanded="false">
+                      <span id="exportJsonFormatLabel">JSON</span>
+                    </button>
+                    <div id="exportJsonFormatMenu" class="spine-select-menu hidden" role="listbox">
+                      <button class="spine-select-opt selected" type="button" data-json-format="json">JSON</button>
+                      <button class="spine-select-opt" type="button" data-json-format="javascript">JavaScript</button>
+                      <button class="spine-select-opt" type="button" data-json-format="minimal">Minimal</button>
+                    </div>
+                  </div>
+                  <label class="spine-check"><input id="exportPrettyPrint" type="checkbox" checked /> <span>Pretty print</span></label>
+                </div>
+
+                <span class="spine-dialog-lbl">Output:</span>
+                <div class="export-checks-wrap">
+                  <label class="spine-check"><input id="exportNonessential" type="checkbox" checked /> <span>Nonessential data</span></label>
+                  <label class="spine-check"><input id="exportAnimCleanup" type="checkbox" /> <span>Animation clean up</span></label>
+                  <label class="spine-check"><input id="exportWarnings" type="checkbox" checked /> <span>Warnings</span></label>
+                </div>
+
+                <span class="spine-dialog-lbl">Texture atlas:</span>
+                <div class="export-atlas-wrap">
+                  <div class="export-inline-val">
+                    <label class="spine-check"><input id="exportPackAtlas" type="checkbox" checked /> <span>Pack</span></label>
+                    <span class="spine-select-pill" title="Sao chép file .atlas và các texture PNG được tham chiếu">Attachments</span>
+                    <div class="spine-select-wrap">
+                      <button id="exportVersionBtn" class="spine-select-btn" type="button" aria-expanded="false" title="Chọn phiên bản Spine khi export">
+                        <span id="exportVersionLabel">3.8.75</span>
+                      </button>
+                      <div id="exportVersionMenu" class="spine-select-menu hidden" role="listbox">
+                        <button class="spine-select-opt selected" type="button" data-export-version="3.8.75">3.8.75</button>
+                        <button class="spine-select-opt" type="button" data-export-version="4.3.26">4.3.26</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div>
+                    <button id="exportPackSettingsBtn" class="spine-btn" type="button" title="Thông tin đóng gói Texture atlas">▤ Pack Settings</button>
+                  </div>
+                </div>
+              </div>
+              <div id="exportPackInfo" class="export-pack-info hidden">Đóng gói tự động sao chép file .atlas và các texture PNG vào thư mục Output.</div>
+            </div>
+          </div>
+          <div class="export-dialog-footer">
+            <div class="export-footer-left">
+              <button id="exportSavePresetBtn" class="spine-btn" type="button"><span class="ico-cyan">💾</span> Save</button>
+              <button id="exportLoadPresetBtn" class="spine-btn" type="button"><span class="ico-ok">📂</span> Load</button>
+            </div>
+            <label class="spine-check"><input id="exportOpenAfter" type="checkbox" /> <span>Open after export</span></label>
+            <div class="export-footer-right">
+              <button id="exportConfirmBtn" class="spine-modal-btn" type="button">
+                <span class="dlg-btn-ico">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="#e3e7f1" d="M3 1.5h6.5L13 5v9.5H3V1.5z"/><path fill="#f56e36" d="M6.5 9.2H11V7.3l3.4 2.9L11 13.1v-1.9H6.5z"/></svg>
+                </span>
+                Export
+              </button>
+              <button id="exportCancelBtn" class="spine-modal-btn" type="button"><span class="ico-cancel">⊘</span> Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="footer">
+        <span><i class="status-dot"></i> Sẵn sàng xử lý cục bộ</span>
+        <span id="statusBadge" class="status-badge">ĐANG CHỜ</span>
+        <span id="message" role="status" aria-live="polite"></span>
+      </footer>
+    </main>
+    <script src="./web-bridge.js"></script>
+    <script src="./web-standalone.js"></script>
+    <script src="./gpu-renderer.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>
